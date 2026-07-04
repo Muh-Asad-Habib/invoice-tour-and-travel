@@ -1,0 +1,255 @@
+{% extends 'base.html' %}
+{% block title %}Dashboard{% endblock %}
+{% block page_title %}Dashboard{% endblock %}
+
+{% block extra_css %}
+<style>
+  .search-box { max-width: 280px }
+  .search-box .form-control { border-radius: 8px 0 0 8px; border-right: none }
+  .search-box .btn { border-radius: 0 8px 8px 0; border-left: none; background:#f8fafc; border-color:#e2e8f0; color:#64748b }
+  .no-surat-code { font-family:'SFMono-Regular',Consolas,monospace; font-size:.78rem; background:#f1f5f9; color:#475569; padding:2px 7px; border-radius:5px; border:1px solid #e2e8f0 }
+  .paket-tag { background:#eff6ff; color:#1d4ed8; font-size:.74rem; font-weight:600; padding:2px 8px; border-radius:20px; border:1px solid #dbeafe; white-space:nowrap }
+  tr.hidden-row { display:none }
+</style>
+{% endblock %}
+
+{% block content %}
+{% set total = invoices|length %}
+{% set pct_lunas = ((lunas / total * 100) | round(1)) if total > 0 else 0 %}
+
+<!-- ── Stat Cards ─────────────────────────────────── -->
+<div class="row g-3 mb-4">
+  <div class="col-6 col-xl-3">
+    <div class="stat-card sc-blue">
+      <i class="bi bi-receipt sc-icon"></i>
+      <div class="sc-label">Total Invoice</div>
+      <div class="sc-value">{{ total }}</div>
+      <div class="sc-sub">Semua invoice tercatat</div>
+    </div>
+  </div>
+  <div class="col-6 col-xl-3">
+    <div class="stat-card sc-green">
+      <i class="bi bi-check-circle sc-icon"></i>
+      <div class="sc-label">Lunas</div>
+      <div class="sc-value">{{ lunas }}</div>
+      <div class="sc-sub">{{ pct_lunas }}% dari total</div>
+    </div>
+  </div>
+  <div class="col-6 col-xl-3">
+    <div class="stat-card sc-amber">
+      <i class="bi bi-hourglass-split sc-icon"></i>
+      <div class="sc-label">Belum Lunas</div>
+      <div class="sc-value">{{ belum }}</div>
+      <div class="sc-sub">Perlu tindak lanjut</div>
+    </div>
+  </div>
+  <div class="col-6 col-xl-3">
+    <div class="stat-card sc-red">
+      <i class="bi bi-cash-stack sc-icon"></i>
+      <div class="sc-label">Sisa Piutang</div>
+      <div class="sc-value" style="font-size:1.2rem">{{ fmt_rupiah(tot_sisa) }}</div>
+      <div class="sc-sub">Dari {{ fmt_rupiah(tot_harga) }}</div>
+    </div>
+  </div>
+</div>
+
+<!-- ── Progress Pelunasan ─────────────────────────── -->
+{% if total > 0 %}
+<div class="card mb-4 p-3">
+  <!-- Financial mini-stats -->
+  <div class="row g-0 text-center mb-3 pb-2" style="border-bottom:1px solid #f1f5f9">
+    <div class="col border-end py-1">
+      <div style="font-size:.65rem;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--c-muted)">Total Harga</div>
+      <div style="font-size:.95rem;font-weight:800;color:#1e293b">{{ fmt_rupiah(tot_harga) }}</div>
+    </div>
+    <div class="col border-end py-1">
+      <div style="font-size:.65rem;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--c-muted)">Total Diskon</div>
+      <div style="font-size:.95rem;font-weight:800;color:var(--c-amber)">{{ fmt_rupiah(tot_diskon) }}</div>
+    </div>
+    <div class="col border-end py-1">
+      <div style="font-size:.65rem;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--c-muted)">Total Dibayar</div>
+      <div style="font-size:.95rem;font-weight:800;color:var(--c-green)">{{ fmt_rupiah(tot_dibayar) }}</div>
+    </div>
+    <div class="col py-1">
+      <div style="font-size:.65rem;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--c-muted)">Sisa Piutang</div>
+      <div style="font-size:.95rem;font-weight:800;color:var(--c-red)">{{ fmt_rupiah(tot_sisa) }}</div>
+    </div>
+  </div>
+  <!-- Progress bar -->
+  <div class="d-flex justify-content-between align-items-center mb-2">
+    <div>
+      <span style="font-size:.85rem;color:#1e293b;font-weight:700">Progres Pelunasan</span>
+      <span class="ms-2" style="font-size:.78rem;color:var(--c-muted)">{{ lunas }} dari {{ total }} invoice lunas</span>
+    </div>
+    <span style="font-size:.9rem;font-weight:700;color:{% if pct_lunas == 100 %}var(--c-green){% elif pct_lunas >= 50 %}var(--c-blue){% else %}var(--c-amber){% endif %}">{{ pct_lunas }}%</span>
+  </div>
+  <div class="mini-bar">
+    <div class="mini-bar-fill" style="width:{{ pct_lunas }}%;background:{% if pct_lunas==100 %}#10b981{% elif pct_lunas>=50 %}#3b82f6{% else %}#f59e0b{% endif %}"></div>
+  </div>
+</div>
+{% endif %}
+
+<!-- ── Daftar Invoice ──────────────────────────────── -->
+<div class="card">
+  <div class="card-header">
+    <div class="ch-icon" style="background:#eff6ff"><i class="bi bi-list-ul" style="color:#3b82f6"></i></div>
+    <span>Daftar Invoice</span>
+    <span class="badge rounded-pill ms-1" style="background:#eff6ff;color:#1d4ed8;font-weight:700;font-size:.72rem">{{ total }}</span>
+    <div class="ms-auto d-flex gap-2 align-items-center flex-wrap">
+      <div class="input-group search-box">
+        <input type="text" id="searchInput" class="form-control form-control-sm"
+               placeholder="Cari nama / no. surat…" oninput="filterTable()">
+        <button class="btn btn-sm"><i class="bi bi-search"></i></button>
+      </div>
+      <a href="{{ url_for('new_invoice') }}" class="btn btn-success btn-sm d-flex align-items-center gap-1">
+        <i class="bi bi-plus-circle"></i> Buat Invoice
+      </a>
+    </div>
+  </div>
+
+  {% if invoices %}
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0" id="invoiceTable">
+      <thead class="tbl-head">
+        <tr>
+          <th class="ps-3">No.</th>
+          <th>Tanggal</th>
+          <th>No. Surat</th>
+          <th>Nama Jamaah</th>
+          <th>Keberangkatan</th>
+          <th>Paket</th>
+          <th class="text-end">Total Harga</th>
+          <th class="text-end">Diskon</th>
+          <th class="text-end">Dibayar</th>
+          <th class="text-end">Sisa</th>
+          <th class="text-center">Status</th>
+          <th class="text-center pe-3">Aksi</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for inv in invoices %}
+        <tr class="inv-row" data-search="{{ inv.nama|lower }} {{ inv.no_surat|lower }} {{ inv.paket|lower }}">
+          <td class="ps-3">
+            <span class="fw-700" style="color:var(--c-blue);font-weight:700">#{{ inv.no }}</span>
+          </td>
+          <td style="color:var(--c-muted);white-space:nowrap">{{ fmt_tanggal(inv.tanggal) }}</td>
+          <td><span class="no-surat-code">{{ inv.no_surat }}</span></td>
+          <td>
+            <span class="fw-600" style="font-weight:600;color:#0f172a">{{ inv.nama }}</span>
+            {% if inv.no_hp %}<br><small style="color:var(--c-muted);font-size:.73rem"><i class="bi bi-phone me-1"></i>{{ inv.no_hp }}</small>{% endif %}
+          </td>
+          <td style="color:#475569;white-space:nowrap">{{ inv.keberangkatan or '—' }}</td>
+          <td>
+            <span class="paket-tag">{{ inv.paket or '—' }}</span>
+          </td>
+          <td class="text-end fw-600" style="font-weight:600;white-space:nowrap">{{ fmt_rupiah(inv.total_harga) }}</td>
+          <td class="text-end" style="white-space:nowrap">
+            {% if inv.diskon > 0 %}
+            <span style="color:var(--c-amber);font-weight:600">{{ fmt_rupiah(inv.diskon) }}</span>
+            {% else %}
+            <span style="color:#cbd5e1">—</span>
+            {% endif %}
+          </td>
+          <td class="text-end" style="color:var(--c-green);font-weight:600;white-space:nowrap">{{ fmt_rupiah(inv.total_dibayar) }}</td>
+          <td class="text-end" style="white-space:nowrap">
+            {% if inv.sisa > 0 %}
+            <span style="color:var(--c-red);font-weight:700">{{ fmt_rupiah(inv.sisa) }}</span>
+            {% else %}
+            <span style="color:#94a3b8">—</span>
+            {% endif %}
+          </td>
+          <td class="text-center">
+            {% if inv.status == 'LUNAS' %}
+            <span class="badge rounded-pill badge-lunas px-3 py-2"><i class="bi bi-check-lg me-1"></i>Lunas</span>
+            {% else %}
+            <span class="badge rounded-pill badge-belum px-3 py-2"><i class="bi bi-clock me-1"></i>Belum</span>
+            {% endif %}
+          </td>
+          <td class="text-center tbl-action pe-3">
+            <div class="btn-group btn-group-sm">
+              <a href="{{ url_for('view_invoice', no=inv.no) }}"
+                 class="btn btn-outline-primary" title="Lihat / Cetak">
+                <i class="bi bi-eye"></i>
+              </a>
+              <a href="{{ url_for('edit_invoice', no=inv.no) }}"
+                 class="btn btn-outline-secondary" title="Edit">
+                <i class="bi bi-pencil"></i>
+              </a>
+              <button class="btn btn-outline-danger" title="Hapus"
+                onclick="confirmDelete({{ inv.no }}, '{{ inv.nama }}')">
+                <i class="bi bi-trash"></i>
+              </button>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="px-3 py-2 d-flex align-items-center justify-content-between" style="border-top:1px solid #f1f5f9">
+    <small style="color:var(--c-muted)" id="tableCount">Menampilkan {{ total }} invoice</small>
+  </div>
+
+  {% else %}
+  <div class="text-center py-5 my-2">
+    <div style="width:70px;height:70px;background:#f1f5f9;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;margin-bottom:16px">
+      <i class="bi bi-inbox" style="font-size:2rem;color:#94a3b8"></i>
+    </div>
+    <p class="mb-1 fw-600" style="font-weight:600;color:#334155">Belum ada invoice</p>
+    <p class="text-muted mb-3" style="font-size:.85rem">Klik tombol di bawah untuk membuat invoice pertama</p>
+    <a href="{{ url_for('new_invoice') }}" class="btn btn-primary">
+      <i class="bi bi-plus-circle me-1"></i> Buat Invoice Baru
+    </a>
+  </div>
+  {% endif %}
+</div>
+
+<!-- Delete Modal -->
+<div class="modal fade" id="deleteModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered modal-sm">
+    <div class="modal-content" style="border-radius:14px;border:none;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.15)">
+      <div class="modal-body p-0">
+        <div style="background:#fef2f2;padding:24px 24px 16px;text-align:center">
+          <div style="width:52px;height:52px;background:#fee2e2;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;margin-bottom:12px">
+            <i class="bi bi-trash3" style="font-size:1.4rem;color:#dc2626"></i>
+          </div>
+          <h6 class="mb-1 fw-700" style="font-weight:700;color:#0f172a">Hapus Invoice?</h6>
+          <p class="mb-0" style="font-size:.83rem;color:#64748b" id="deleteBody"></p>
+        </div>
+        <div class="d-flex gap-2 p-3">
+          <button type="button" class="btn btn-outline-secondary flex-fill" data-bs-dismiss="modal">Batal</button>
+          <form id="deleteForm" method="post" class="flex-fill">
+            <button type="submit" class="btn btn-danger w-100">Ya, Hapus</button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function confirmDelete(no, nama) {
+  document.getElementById('deleteBody').innerHTML =
+    `Invoice <strong>#${no}</strong> — ${nama} akan dihapus permanen.`;
+  document.getElementById('deleteForm').action = `/invoice/${no}/delete`;
+  new bootstrap.Modal(document.getElementById('deleteModal')).show();
+}
+
+function filterTable() {
+  const q = document.getElementById('searchInput').value.toLowerCase().trim();
+  const rows = document.querySelectorAll('.inv-row');
+  let visible = 0;
+  rows.forEach(r => {
+    const match = !q || r.dataset.search.includes(q);
+    r.style.display = match ? '' : 'none';
+    if (match) visible++;
+  });
+  const el = document.getElementById('tableCount');
+  if (el) el.textContent = q
+    ? `Menampilkan ${visible} dari {{ total }} invoice`
+    : `Menampilkan {{ total }} invoice`;
+}
+</script>
+{% endblock %}

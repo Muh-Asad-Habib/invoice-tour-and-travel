@@ -1,0 +1,367 @@
+{% extends 'base.html' %}
+{% block title %}Invoice #{{ inv.no }} — {{ company.name }}{% endblock %}
+
+{% block extra_css %}
+<style>
+/*
+ FONT SIZES (exact from xlsx):
+   body / data       : 7.5pt  Times New Roman
+   alamat / section  : 8.5pt  Times New Roman
+   nama perusahaan   : 10pt   Times New Roman Bold Italic  #1F4E78
+   I N V O I C E    : 12pt   Times New Roman Bold
+   nomor invoice     : 8pt    Times New Roman
+   header tabel      : 7.5pt  Times New Roman Bold  fill #D9E2F3
+   status LUNAS      : 17.5pt Times New Roman Bold Italic  #C00000
+   tanda tangan      : 7.5pt  Arial Bold / Arial
+*/
+
+/* ═══════════ SCREEN STYLES ═══════════ */
+.inv-wrap{max-width:760px;margin:0 auto;background:#fff;
+          box-shadow:0 4px 32px rgba(0,0,0,.22);border-radius:3px}
+.inv-page{padding:40px 52px;
+          font-family:'Times New Roman',Times,serif;
+          font-size:10pt;   /* screen = 7.5pt × 1.333 */
+          color:#000;line-height:1.28}
+
+/* Header */
+.co-logo{height:80px;width:auto;display:block}
+.co-name{font-size:13.3pt;font-weight:bold;font-style:italic;
+         color:#1F4E78;line-height:1.3}
+.co-addr{font-size:9pt;color:#1F4E78;line-height:1.65}
+.inv-hr {border:none;border-top:1.5px solid #000;margin:6px 0}
+
+/* Title — NO letter-spacing, NO &nbsp;; matches Excel single-space */
+.ttl  {font-size:16pt;font-weight:bold}
+.invno{font-size:10.7pt}
+
+/* Info jamaah — col widths = Excel proportions A+B=19%, C=2%, D+E=21.6%, F=15.9%, G=12.8%, H=2%, I+J=27.7% */
+.info-tbl{width:100%;border-collapse:collapse;margin-bottom:6px}
+.info-tbl td{font-size:10pt;padding:1px 0;vertical-align:top}
+.iA{width:19%}.iC{width:2%}.iDE{width:21.6%}
+.iF{width:15.9%}.iG{width:12.8%}.iH{width:2%}.iIJ{width:27.7%}
+
+/* Section headers */
+.sec-hdr{font-family:'Times New Roman',Times,serif;
+         font-size:11.3pt;font-weight:bold;text-align:center;
+         border:1px solid #000;padding:2px 4px;
+         background:#fff;margin-top:5px}
+
+/* Tables */
+.inv-tbl{width:100%;border-collapse:collapse}
+.inv-tbl th{border:1px solid #000;background:#D9E2F3;
+            font-size:10pt;font-weight:bold;
+            padding:2px 4px;text-align:center;vertical-align:middle}
+.inv-tbl td{border:1px solid #000;font-size:10pt;
+            padding:2px 4px;vertical-align:middle}
+.tc{text-align:center}.tr{text-align:right}
+
+/* Accounting: Rp kiri, angka kanan (float method) */
+.rp-outer{overflow:hidden;white-space:nowrap}
+.rp-cur{float:left}
+.rp-num{display:block;text-align:right;overflow:hidden}
+
+/* Booking Seat col widths */
+.bk-no{width:6.2%}.bk-tgl{width:24.4%}.bk-dsk{width:26.9%}
+.bk-qty{width:12.8%}.bk-hrg{width:14.9%}.bk-jml{width:14.9%}
+
+/* Pelunasan col widths */
+.pl-no{width:6.2%}.pl-tgl{width:13.8%}.pl-wkt{width:10.6%}
+.pl-inv{width:11%}.pl-src{width:15.9%}.pl-tuj{width:27.7%}.pl-jml{width:14.9%}
+
+/* Summary */
+.sum-tbl{width:100%;border-collapse:collapse}
+.sum-tbl td{border:1px solid #000;padding:2px 4px;
+            vertical-align:middle;font-size:10pt}
+.sum-ket{width:20%;font-weight:bold;text-align:center}
+.sum-stat{width:37.5%;text-align:center}
+.sum-lbl{width:27.7%;text-align:right}
+.sum-val{width:14.9%;font-weight:bold}
+.stat-txt{font-size:23.3pt;font-weight:bold;font-style:italic;
+          color:#C00000;font-family:'Times New Roman',Times,serif}
+
+/* Bank info */
+.bank-sec{margin-top:5px}
+.bank-hdr{font-weight:bold;font-size:10pt;padding-bottom:2px}
+.bank-tbl{width:100%;border-collapse:collapse}
+.bank-tbl td{border:1px solid #000;padding:3px 6px;
+             font-size:10pt;vertical-align:top}
+.bank-l{width:41.6%}.bank-r{width:58.4%}
+.bank-no{font-weight:bold;display:block;margin-top:2px}
+
+/* Signature */
+.sig-sec  {margin-top:4px}
+.sig-date {text-align:right;font-size:10pt;margin-bottom:3px}
+.sig-greet{text-align:center;font-family:Arial,Helvetica,sans-serif;font-size:10pt;margin-bottom:1px}
+.sig-imgs {position:relative;height:100px;text-align:center}
+.sig-stamp{position:absolute;left:50%;transform:translateX(-50%);height:92px;width:auto;top:0;opacity:.92}
+.sig-ttd  {position:absolute;left:50%;transform:translateX(-50%);height:50px;width:auto;top:30px}
+.sig-name {text-align:center;font-family:Arial,Helvetica,sans-serif;font-size:10pt;font-weight:bold;margin-bottom:1px}
+.sig-title{text-align:center;font-family:Arial,Helvetica,sans-serif;font-size:10pt}
+
+/* ═══════════ PRINT STYLES ═══════════
+   Explicit pt values — NOT relying on CSS variables
+   ═══════════════════════════════════ */
+@media print {
+  @page{size:letter portrait;margin:0.75in 0.7in}
+  html,body{background:#fff !important;margin:0;padding:0}
+  .no-print{display:none !important}
+  .inv-wrap{max-width:100% !important;box-shadow:none !important;border-radius:0}
+  .inv-page{padding:0 !important;font-size:7.5pt !important;
+            font-family:'Times New Roman',Times,serif !important}
+
+  /* Company header */
+  .co-logo{height:72pt !important;width:auto}
+  .co-name{font-size:10pt !important}
+  .co-addr{font-size:8.5pt !important}
+
+  /* I N V O I C E */
+  .ttl  {font-size:12pt !important;font-weight:bold}
+  .invno{font-size:8pt !important}
+
+  /* Info jamaah */
+  .info-tbl td{font-size:7.5pt !important;padding:1px 0}
+
+  /* Section headers */
+  .sec-hdr{font-size:8.5pt !important;padding:2px 4px}
+
+  /* Tables */
+  .inv-tbl th{font-size:7.5pt !important;padding:2px 3px}
+  .inv-tbl td{font-size:7.5pt !important;padding:2px 3px}
+
+  /* Summary */
+  .sum-tbl td{font-size:7.5pt !important;padding:2px 3px}
+  .stat-txt  {font-size:17.5pt !important}
+
+  /* Bank & signature */
+  .bank-hdr,.bank-tbl td{font-size:7.5pt !important}
+  .sig-date,.sig-greet,.sig-name,.sig-title{font-size:7.5pt !important}
+
+  /* Signature images */
+  .sig-imgs {height:85pt}
+  .sig-stamp{height:80pt !important;top:2pt}
+  .sig-ttd  {height:40pt !important;top:24pt}
+
+  /* Preserve all background colors */
+  *{-webkit-print-color-adjust:exact !important;print-color-adjust:exact !important}
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="no-print mb-3 d-flex align-items-center gap-2 flex-wrap">
+  <a href="{{ url_for('index') }}" class="btn btn-outline-secondary btn-sm">
+    <i class="bi bi-arrow-left me-1"></i>Kembali
+  </a>
+  <span class="fw-bold me-auto">Invoice #{{ inv.no }} — {{ inv.nama }}</span>
+  <a href="{{ url_for('edit_invoice', no=inv.no) }}" class="btn btn-outline-primary btn-sm">
+    <i class="bi bi-pencil me-1"></i>Edit
+  </a>
+  <button onclick="window.print()" class="btn btn-success">
+    <i class="bi bi-printer me-1"></i>Cetak / Simpan PDF
+  </button>
+  <form method="post" action="{{ url_for('delete_invoice', no=inv.no) }}" class="d-inline"
+        onsubmit="return confirm('Hapus?')">
+    <button type="submit" class="btn btn-outline-danger btn-sm">
+      <i class="bi bi-trash me-1"></i>Hapus
+    </button>
+  </form>
+</div>
+
+{% set tgl_inv = inv.tanggal %}
+{% set bln_map = {1:'I',2:'II',3:'III',4:'IV',5:'V',6:'VI',
+                  7:'VII',8:'VIII',9:'IX',10:'X',11:'XI',12:'XII'} %}
+{% set bln_r = bln_map[tgl_inv.month] if tgl_inv and tgl_inv.month else '' %}
+{% set thn_r = tgl_inv.year if tgl_inv else '' %}
+
+<div class="inv-wrap">
+<div class="inv-page">
+
+  {# ─── Header: Logo kiri | Info kanan ─── #}
+  <table style="width:100%;border-collapse:collapse;margin-bottom:2px">
+    <tr>
+      <td style="width:25%;vertical-align:middle;padding:0">
+        <img src="{{ url_for('static', filename='images/image1.png') }}"
+             class="co-logo" alt="Logo">
+      </td>
+      <td style="width:75%;text-align:right;vertical-align:top;padding:0">
+        <div class="co-name">{{ company.name }}</div>
+        {% if company.address_1 %}<div class="co-addr">{{ company.address_1 }}</div>{% endif %}
+        {% if company.address_2 %}<div class="co-addr">{{ company.address_2 }}</div>{% endif %}
+        {% if company.phone %}<div class="co-addr">No.Telp {{ company.phone }}</div>{% endif %}
+      </td>
+    </tr>
+  </table>
+
+  <hr class="inv-hr">
+
+  {# ─── I N V O I C E (spasi tunggal, tanpa letter-spacing ekstra) ─── #}
+  <div style="text-align:center;margin:5px 0 2px">
+    <span class="ttl">I N V O I C E</span>
+  </div>
+  <div style="text-align:center;margin-bottom:7px" class="invno">
+    No. {{ inv.no_surat }}/{{ company.short_name }}/{{ bln_r }}/{{ thn_r }}
+  </div>
+
+  {# ─── Info Jamaah ─── #}
+  <table class="info-tbl">
+    <col class="iA"><col class="iC"><col class="iDE">
+    <col class="iF"><col class="iG"><col class="iH"><col class="iIJ">
+    <tr>
+      <td>NAMA JAMAAH</td><td>:</td><td>{{ inv.nama }}</td>
+      <td></td><td>PAKET</td><td>:</td><td>{{ inv.paket }}</td>
+    </tr>
+    <tr>
+      <td>NO. HP</td><td>:</td><td>{{ inv.no_hp }}</td>
+      <td></td><td>PROGRAM</td><td>:</td><td>{{ inv.program }}</td>
+    </tr>
+    <tr>
+      <td>KEBERANGKATAN</td><td>:</td><td>{{ inv.keberangkatan }}</td>
+      <td></td><td>AGEN</td><td>:</td><td>{{ inv.agen }}</td>
+    </tr>
+  </table>
+
+  {# ─── BOOKING SEAT ─── #}
+  <div class="sec-hdr">BOOKING SEAT</div>
+  <table class="inv-tbl">
+    <colgroup>
+      <col class="bk-no"><col class="bk-tgl"><col class="bk-dsk">
+      <col class="bk-qty"><col class="bk-hrg"><col class="bk-jml">
+    </colgroup>
+    <thead>
+      <tr>
+        <th>NO</th><th>TANGGAL</th><th>DESKRIPSI</th>
+        <th>KUANTITAS</th><th>HARGA</th><th>JUMLAH</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for bk in inv.bookings %}
+      {% set ch, nh = fmt_rp(bk.harga) %}
+      {% set cj, nj = fmt_rp(bk.jumlah) %}
+      <tr>
+        <td class="tc">{{ bk.no_urut }}</td>
+        <td>{{ fmt_tanggal(bk.tanggal) }}</td>
+        <td>{{ bk.deskripsi }}</td>
+        <td class="tc">{{ bk.kuantitas }}</td>
+        <td><div class="rp-outer"><span class="rp-cur">{{ ch }}</span><span class="rp-num">{{ nh }}</span></div></td>
+        <td><div class="rp-outer"><span class="rp-cur">{{ cj }}</span><span class="rp-num">{{ nj }}</span></div></td>
+      </tr>
+      {% endfor %}
+      {% for _ in range([3 - inv.bookings|length, 0]|max) %}
+      <tr><td class="tc" style="height:12px">&nbsp;</td><td></td><td></td><td></td><td></td><td></td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  {# ─── KETERANGAN PELUNASAN ─── #}
+  <div class="sec-hdr" style="margin-top:6px">KETERANGAN PELUNASAN</div>
+  <table class="inv-tbl">
+    <colgroup>
+      <col class="pl-no"><col class="pl-tgl"><col class="pl-wkt">
+      <col class="pl-inv"><col class="pl-src"><col class="pl-tuj"><col class="pl-jml">
+    </colgroup>
+    <thead>
+      <tr>
+        <th>NO</th><th>TANGGAL</th><th>WAKTU</th>
+        <th>NOMOR<br>INVOICE</th>
+        <th>SUMBER DANA</th><th>TUJUAN TRANSFER</th><th>JUMLAH</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for p in inv.pelunasans %}
+      {% set cp, np_ = fmt_rp(p.jumlah) %}
+      <tr>
+        <td class="tc">{{ p.no_urut }}</td>
+        <td>{{ fmt_tanggal(p.tanggal) }}</td>
+        <td class="tc">{{ p.waktu }}</td>
+        <td class="tc">{{ p.no_invoice_transfer }}</td>
+        <td>{{ p.sumber_dana }}</td>
+        <td>{{ p.tujuan_transfer }}</td>
+        <td><div class="rp-outer"><span class="rp-cur">{{ cp }}</span><span class="rp-num">{{ np_ }}</span></div></td>
+      </tr>
+      {% endfor %}
+      {% for _ in range([7 - inv.pelunasans|length, 0]|max) %}
+      <tr><td class="tc" style="height:12px">&nbsp;</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  {# ─── Summary ─── #}
+  {% set c_jb, n_jb = fmt_rp(inv.total_dibayar) %}
+  {% set c_tp, n_tp = fmt_rp(inv.total_harga) %}
+  {% set c_dk, n_dk = fmt_rp(inv.diskon, True) %}
+  {% set sisa_v = inv.total_harga - inv.diskon - inv.total_dibayar %}
+  {% set c_sp, n_sp = fmt_rp(sisa_v, True) %}
+  <table class="sum-tbl">
+    <colgroup>
+      <col class="sum-ket"><col class="sum-stat">
+      <col class="sum-lbl"><col class="sum-val">
+    </colgroup>
+    <tr>
+      <td class="sum-ket" rowspan="4">KETERANGAN =</td>
+      <td class="sum-stat" rowspan="4"><span class="stat-txt">{{ inv.status }}</span></td>
+      <td class="sum-lbl">JUMLAH PEMBAYARAN</td>
+      <td class="sum-val"><div class="rp-outer"><span class="rp-cur">{{ c_jb }}</span><span class="rp-num">{{ n_jb }}</span></div></td>
+    </tr>
+    <tr>
+      <td class="sum-lbl">TOTAL PELUNASAN</td>
+      <td class="sum-val"><div class="rp-outer"><span class="rp-cur">{{ c_tp }}</span><span class="rp-num">{{ n_tp }}</span></div></td>
+    </tr>
+    <tr>
+      <td class="sum-lbl">DISKON</td>
+      <td class="sum-val"><div class="rp-outer"><span class="rp-cur">{{ c_dk }}</span><span class="rp-num">{{ n_dk }}</span></div></td>
+    </tr>
+    <tr>
+      <td class="sum-lbl">SISA PEMBAYARAN</td>
+      <td class="sum-val"><div class="rp-outer"><span class="rp-cur">{{ c_sp }}</span><span class="rp-num">{{ n_sp }}</span></div></td>
+    </tr>
+  </table>
+
+  {# ─── Bank Info ─── #}
+  <div class="bank-sec">
+    <div class="bank-hdr">UNTUK PEMBAYARAN, SILAHKAN TRANSFER KE REKENING BERIKUT =</div>
+    <table class="bank-tbl">
+      <tr>
+        <td class="bank-l">
+          {{ company.bank_bsi_name }}
+          {% if company.bank_bsi_no %}<span class="bank-no">{{ company.bank_bsi_no }}</span>{% endif %}
+        </td>
+        <td class="bank-r">
+          {{ company.bank_bri_name }}
+          {% if company.bank_bri_no %}<span class="bank-no">{{ company.bank_bri_no }}</span>{% endif %}
+        </td>
+      </tr>
+    </table>
+  </div>
+
+  {# ─── Tanda Tangan ─── #}
+  <div class="sig-sec">
+    <div class="sig-date">{{ company.city }}, {{ fmt_tanggal(inv.tanggal_cetak) }}</div>
+    <div class="sig-greet">HORMAT KAMI,</div>
+    <div class="sig-imgs">
+      <img src="{{ url_for('static', filename='images/image3.png') }}"
+           class="sig-stamp" alt="Stempel">
+      <img src="{{ url_for('static', filename='images/image2.png') }}"
+           class="sig-ttd" alt="Tanda Tangan">
+    </div>
+    <div class="sig-name">{{ company.director_name }}</div>
+    <div class="sig-title">{{ company.director_title }}</div>
+  </div>
+
+</div></div>
+
+<div class="no-print text-center mt-4 mb-5">
+  <button onclick="window.print()" class="btn btn-success btn-lg px-5 me-3">
+    <i class="bi bi-printer me-2"></i>Cetak / Simpan PDF
+  </button>
+  <a href="{{ url_for('edit_invoice', no=inv.no) }}" class="btn btn-outline-primary btn-lg px-4 me-2">
+    <i class="bi bi-pencil me-2"></i>Edit
+  </a>
+  <a href="{{ url_for('index') }}" class="btn btn-outline-secondary btn-lg px-4">
+    <i class="bi bi-list me-2"></i>Kembali
+  </a>
+  <p class="text-muted small mt-3">
+    Klik <strong>Cetak</strong> → <em>Save as PDF</em> → pastikan <strong>Background graphics</strong> aktif
+  </p>
+</div>
+{% endblock %}
+

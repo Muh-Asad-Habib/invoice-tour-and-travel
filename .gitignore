@@ -1,0 +1,51 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.egg
+*.egg-info/
+dist/
+build/
+.eggs/
+*.spec
+
+# Virtual environments
+venv/
+env/
+.venv/
+.env/
+
+# Environment variables (sensitif — JANGAN commit ke GitHub!)
+.env
+.env.local
+.env.production
+.env.development
+# .env.example  ← BOLEH di-commit (berisi placeholder, bukan data asli)
+
+# DATA PELANGGAN — jangan upload ke GitHub!
+# Tambahkan nama file Excel data Anda di sini (yang berisi data nyata)
+# Contoh:
+# data_perusahaan_saya.xlsx
+# invoice_data_2026.xlsx
+#
+# invoice_data.xlsx  ← BOLEH di-commit (template kosong, tidak ada data)
+
+# Excel temp files (lock files created when Excel has file open)
+~$*.xlsx
+~$*.xls
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editor / IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Logs
+*.log
+

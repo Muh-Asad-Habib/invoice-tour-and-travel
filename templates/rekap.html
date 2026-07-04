@@ -1,0 +1,335 @@
+{% extends 'base.html' %}
+{% block title %}Rekap & Laporan{% endblock %}
+{% block page_title %}Rekap &amp; Laporan{% endblock %}
+
+{% block extra_css %}
+<style>
+  .rekap-table thead th {
+    background: #f8fafc !important; color: #475569;
+    font-size: .71rem; font-weight: 700; text-transform: uppercase;
+    letter-spacing: .055em; border-bottom: 2px solid #e2e8f0 !important;
+    padding: .6rem .85rem; white-space: nowrap;
+  }
+  .rekap-table td { padding: .65rem .85rem; border-bottom: 1px solid #f1f5f9; vertical-align: middle; font-size: .845rem }
+  .rekap-table tbody tr:hover { background: #f8faff }
+  .bar-sm { height: 6px; border-radius: 99px; background: #e2e8f0; overflow: hidden; margin-top: 5px }
+  .bar-fill { height: 100%; border-radius: 99px }
+  .tag-badge { display: inline-block; padding: 2px 9px; border-radius: 20px; font-size: .72rem; font-weight: 700 }
+
+  /* Finance summary grid */
+  .fin-grid { display: grid; gap: 1px; background: #f1f5f9; border-radius: var(--r-md); overflow: hidden; border: 1px solid var(--c-border) }
+  .fin-grid-2 { grid-template-columns: repeat(2, 1fr) }
+  .fin-grid-4 { grid-template-columns: repeat(4, 1fr) }
+  @media(max-width:640px){ .fin-grid-4 { grid-template-columns: repeat(2, 1fr) } }
+  .fin-cell { background: #fff; padding: 18px 20px; text-align: center }
+  .fin-label { font-size: .67rem; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--c-muted); margin-bottom: 6px }
+  .fin-value { font-size: 1.15rem; font-weight: 800; letter-spacing: -.02em; line-height: 1.1 }
+  .fin-bar { height: 3px; width: 28px; border-radius: 99px; margin: 8px auto 0 }
+
+  .disc-val { color: var(--c-amber); font-weight: 600 }
+</style>
+{% endblock %}
+
+{% block content %}
+
+<!-- ── Stat Cards ──────────────────────────────────────── -->
+<div class="row g-3 mb-4">
+  <div class="col-6 col-lg-3">
+    <div class="stat-card sc-blue">
+      <i class="bi bi-receipt sc-icon"></i>
+      <div class="sc-label">Total Invoice</div>
+      <div class="sc-value">{{ d.total_inv }}</div>
+      <div class="sc-sub">Semua invoice tercatat</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="stat-card sc-green">
+      <i class="bi bi-check2-circle sc-icon"></i>
+      <div class="sc-label">Lunas</div>
+      <div class="sc-value">{{ d.lunas_count }}</div>
+      <div class="sc-sub">{{ ((d.lunas_count / d.total_inv * 100) | int) if d.total_inv > 0 else 0 }}% dari total</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="stat-card sc-amber">
+      <i class="bi bi-hourglass-split sc-icon"></i>
+      <div class="sc-label">Belum Lunas</div>
+      <div class="sc-value">{{ d.belum_count }}</div>
+      <div class="sc-sub">Perlu follow-up</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="stat-card sc-teal">
+      <i class="bi bi-piggy-bank sc-icon"></i>
+      <div class="sc-label">Total Dibayar</div>
+      <div class="sc-value" style="font-size:1.15rem">{{ fmt_rupiah(d.total_dibayar) }}</div>
+      <div class="sc-sub">Dari {{ fmt_rupiah(d.total_harga) }}</div>
+    </div>
+  </div>
+</div>
+
+<!-- ── Ringkasan Keuangan ─────────────────────────────── -->
+<div class="card mb-4">
+  <div class="card-header">
+    <div class="ch-icon" style="background:#eff6ff"><i class="bi bi-wallet2" style="color:#3b82f6"></i></div>
+    Ringkasan Keuangan
+  </div>
+  <div class="card-body p-3">
+    <!-- 4 financial cells -->
+    <div class="fin-grid fin-grid-4 mb-3">
+      <div class="fin-cell">
+        <div class="fin-label">Total Harga</div>
+        <div class="fin-value" style="color:#2563eb">{{ fmt_rupiah(d.total_harga) }}</div>
+        <div class="fin-bar" style="background:#3b82f6"></div>
+      </div>
+      <div class="fin-cell">
+        <div class="fin-label">Total Diskon</div>
+        <div class="fin-value" style="color:#d97706">{{ fmt_rupiah(d.total_diskon) }}</div>
+        <div class="fin-bar" style="background:#f59e0b"></div>
+      </div>
+      <div class="fin-cell">
+        <div class="fin-label">Total Dibayar</div>
+        <div class="fin-value" style="color:#16a34a">{{ fmt_rupiah(d.total_dibayar) }}</div>
+        <div class="fin-bar" style="background:#22c55e"></div>
+      </div>
+      <div class="fin-cell">
+        <div class="fin-label">Sisa Piutang</div>
+        <div class="fin-value" style="color:#dc2626">{{ fmt_rupiah(d.total_sisa) }}</div>
+        <div class="fin-bar" style="background:#ef4444"></div>
+      </div>
+    </div>
+    {% if d.total_harga > 0 %}
+    {% set pct_dibayar = (([d.total_dibayar + d.total_diskon, d.total_harga]|min / d.total_harga * 100) | round(1)) %}
+    <div>
+      <div class="d-flex justify-content-between align-items-center mb-1" style="font-size:.8rem;font-weight:700;color:#475569">
+        <span>Progres Pembayaran Global <small style="font-weight:500;color:var(--c-muted)">(Dibayar + Diskon)</small></span>
+        <span style="color:{% if pct_dibayar==100 %}#16a34a{% elif pct_dibayar>=50 %}#2563eb{% else %}#d97706{% endif %};font-size:.9rem">{{ pct_dibayar }}%</span>
+      </div>
+      <div class="mini-bar">
+        <div class="mini-bar-fill" style="width:{{ pct_dibayar }}%;background:{% if pct_dibayar==100 %}#10b981{% elif pct_dibayar>=50 %}#3b82f6{% else %}#f59e0b{% endif %}"></div>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+<!-- ── Rekap Per Bulan ─────────────────────────────────── -->
+<div class="card mb-4">
+  <div class="card-header">
+    <div class="ch-icon" style="background:#eff6ff"><i class="bi bi-calendar3" style="color:#3b82f6"></i></div>
+    Rekap Per Bulan
+  </div>
+  {% if d.monthly %}
+  <div class="table-responsive">
+    <table class="table rekap-table table-hover align-middle mb-0">
+      <thead>
+        <tr>
+          <th class="ps-3">Bulan</th>
+          <th class="text-center">Invoice</th>
+          <th class="text-center">Lunas</th>
+          <th class="text-center">Belum</th>
+          <th class="text-end">Total Harga</th>
+          <th class="text-end">Diskon</th>
+          <th class="text-end">Dibayar</th>
+          <th class="text-center" style="min-width:110px">Progres</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for m in d.monthly %}
+        {% set eff_paid = m.dibayar + m.diskon %}
+        {% set pct = (([eff_paid, m.harga]|min / m.harga * 100) | int) if m.harga > 0 else 0 %}
+        <tr>
+          <td class="ps-3 fw-600" style="font-weight:600;color:#1e293b">{{ m.label }}</td>
+          <td class="text-center">
+            <span class="tag-badge" style="background:#eff6ff;color:#1d4ed8;border:1px solid #dbeafe">{{ m.count }}</span>
+          </td>
+          <td class="text-center">
+            <span class="tag-badge" style="background:#d1fae5;color:#065f46;border:1px solid #a7f3d0">{{ m.lunas }}</span>
+          </td>
+          <td class="text-center">
+            {% if m.belum > 0 %}
+            <span class="tag-badge" style="background:#fee2e2;color:#991b1b;border:1px solid #fecaca">{{ m.belum }}</span>
+            {% else %}<span style="color:#cbd5e1">—</span>{% endif %}
+          </td>
+          <td class="text-end fw-600" style="font-weight:600">{{ fmt_rupiah(m.harga) }}</td>
+          <td class="text-end">
+            {% if m.diskon > 0 %}
+            <span class="disc-val">{{ fmt_rupiah(m.diskon) }}</span>
+            {% else %}<span style="color:#cbd5e1">—</span>{% endif %}
+          </td>
+          <td class="text-end" style="color:var(--c-green);font-weight:600">{{ fmt_rupiah(m.dibayar) }}</td>
+          <td class="text-center">
+            <div class="d-flex align-items-center gap-2">
+              <div class="bar-sm flex-fill">
+                <div class="bar-fill" style="width:{{ pct }}%;background:{% if pct==100 %}#10b981{% elif pct>=50 %}#3b82f6{% else %}#f59e0b{% endif %}"></div>
+              </div>
+              <small style="font-size:.72rem;min-width:32px;font-weight:700;color:{% if pct==100 %}#16a34a{% elif pct>=50 %}#2563eb{% else %}#d97706{% endif %}">{{ pct }}%</small>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="card-body text-center py-5">
+    <div style="width:56px;height:56px;background:#f1f5f9;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;margin-bottom:12px">
+      <i class="bi bi-calendar-x" style="font-size:1.6rem;color:#94a3b8"></i>
+    </div>
+    <p style="color:#94a3b8;margin:0">Belum ada data.</p>
+  </div>
+  {% endif %}
+</div>
+
+<!-- ── Rekap Per Paket & Per Agen ─────────────────────── -->
+<div class="row g-4 mb-4">
+  <!-- Per Paket -->
+  <div class="col-lg-7">
+    <div class="card h-100">
+      <div class="card-header">
+        <div class="ch-icon" style="background:#fef3c7"><i class="bi bi-box-seam" style="color:#d97706"></i></div>
+        Rekap Per Paket
+      </div>
+      {% if d.by_paket %}
+      <div class="table-responsive">
+        <table class="table rekap-table table-hover align-middle mb-0">
+          <thead>
+            <tr>
+              <th class="ps-3">Paket</th>
+              <th class="text-center">Jumlah</th>
+              <th class="text-center">Lunas</th>
+              <th class="text-center">Belum</th>
+              <th class="text-end pe-3">Total Harga</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% set max_count = d.by_paket[0][1].count if d.by_paket else 1 %}
+            {% for paket, info in d.by_paket %}
+            <tr>
+              <td class="ps-3">
+                <div class="fw-600" style="font-weight:600;color:#1e293b;font-size:.88rem">{{ paket }}</div>
+                <div class="bar-sm mt-1" style="max-width:100px">
+                  <div class="bar-fill" style="width:{{ ((info.count / max_count * 100) | int) }}%;background:#f59e0b"></div>
+                </div>
+              </td>
+              <td class="text-center">
+                <span class="tag-badge" style="background:#fef9c3;color:#854d0e;border:1px solid #fde68a">{{ info.count }}</span>
+              </td>
+              <td class="text-center">
+                <span class="tag-badge" style="background:#d1fae5;color:#065f46;border:1px solid #a7f3d0">{{ info.lunas }}</span>
+              </td>
+              <td class="text-center">
+                {% if info.belum > 0 %}
+                <span class="tag-badge" style="background:#fee2e2;color:#991b1b;border:1px solid #fecaca">{{ info.belum }}</span>
+                {% else %}<span style="color:#cbd5e1">—</span>{% endif %}
+              </td>
+              <td class="text-end fw-600 pe-3" style="font-weight:600">{{ fmt_rupiah(info.harga) }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="card-body text-center text-muted py-4">Belum ada data.</div>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Per Agen -->
+  <div class="col-lg-5">
+    <div class="card h-100">
+      <div class="card-header">
+        <div class="ch-icon" style="background:#ccfbf1"><i class="bi bi-person-badge" style="color:#0d9488"></i></div>
+        Rekap Per Agen
+      </div>
+      {% if d.by_agen %}
+      <div class="table-responsive">
+        <table class="table rekap-table table-hover align-middle mb-0">
+          <thead>
+            <tr>
+              <th class="ps-3">Agen</th>
+              <th class="text-center">Invoice</th>
+              <th class="text-end pe-3">Total Harga</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% set max_ag = d.by_agen[0][1].count if d.by_agen else 1 %}
+            {% for agen, info in d.by_agen %}
+            <tr>
+              <td class="ps-3">
+                <div class="fw-600" style="font-weight:600;color:#1e293b;font-size:.88rem">{{ agen }}</div>
+                <div class="bar-sm mt-1">
+                  <div class="bar-fill" style="width:{{ ((info.count / max_ag * 100) | int) }}%;background:#0d9488"></div>
+                </div>
+              </td>
+              <td class="text-center">
+                <span class="tag-badge" style="background:#ccfbf1;color:#0f766e;border:1px solid #99f6e4">{{ info.count }}</span>
+              </td>
+              <td class="text-end fw-600 pe-3" style="font-weight:600">{{ fmt_rupiah(info.harga) }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="card-body text-center text-muted py-4">Belum ada data.</div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- ── Daftar Invoice Belum Lunas ──────────────────────── -->
+{% set belum_list = d.invoices | selectattr('status', 'equalto', 'BELUM LUNAS') | list %}
+{% if belum_list %}
+<div class="card mb-4">
+  <div class="card-header">
+    <div class="ch-icon" style="background:#fee2e2"><i class="bi bi-exclamation-circle" style="color:#dc2626"></i></div>
+    <span>Invoice Belum Lunas</span>
+    <span class="badge rounded-pill ms-1" style="background:#fee2e2;color:#991b1b;font-weight:700;font-size:.72rem;border:1px solid #fecaca">{{ belum_list|length }}</span>
+  </div>
+  <div class="table-responsive">
+    <table class="table rekap-table table-hover align-middle mb-0">
+      <thead>
+        <tr>
+          <th class="ps-3">No.</th>
+          <th>Tanggal</th>
+          <th>Nama Jamaah</th>
+          <th>Paket</th>
+          <th class="text-end">Total Harga</th>
+          <th class="text-end">Diskon</th>
+          <th class="text-end">Dibayar</th>
+          <th class="text-end" style="color:#dc2626">Sisa</th>
+          <th class="text-center pe-3">Aksi</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for inv in belum_list %}
+        <tr>
+          <td class="ps-3 fw-700" style="font-weight:700;color:var(--c-blue)">#{{ inv.no }}</td>
+          <td style="color:var(--c-muted);white-space:nowrap">{{ fmt_tanggal(inv.tanggal) }}</td>
+          <td class="fw-600" style="font-weight:600">{{ inv.nama }}</td>
+          <td><span class="tag-badge" style="background:#eff6ff;color:#1d4ed8;border:1px solid #dbeafe">{{ inv.paket or '—' }}</span></td>
+          <td class="text-end fw-600" style="font-weight:600">{{ fmt_rupiah(inv.total_harga) }}</td>
+          <td class="text-end">
+            {% if inv.diskon > 0 %}
+            <span class="disc-val">{{ fmt_rupiah(inv.diskon) }}</span>
+            {% else %}<span style="color:#cbd5e1">—</span>{% endif %}
+          </td>
+          <td class="text-end" style="color:var(--c-green);font-weight:600">{{ fmt_rupiah(inv.total_dibayar) }}</td>
+          <td class="text-end fw-700" style="font-weight:700;color:#dc2626;white-space:nowrap">{{ fmt_rupiah(inv.sisa) }}</td>
+          <td class="text-center pe-3">
+            <div class="btn-group btn-group-sm">
+              <a href="{{ url_for('view_invoice', no=inv.no) }}" class="btn btn-outline-primary" title="Lihat"><i class="bi bi-eye"></i></a>
+              <a href="{{ url_for('edit_invoice', no=inv.no) }}" class="btn btn-outline-secondary" title="Edit"><i class="bi bi-pencil"></i></a>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+
+{% endblock %}
+

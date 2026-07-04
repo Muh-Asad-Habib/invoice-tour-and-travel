@@ -1,0 +1,391 @@
+{% extends 'base.html' %}
+{% block title %}{{ 'Edit' if invoice else 'Buat' }} Invoice{% endblock %}
+{% block page_title %}{{ 'Edit Invoice #' + invoice.no|string if invoice else 'Buat Invoice Baru' }}{% endblock %}
+
+{% block extra_css %}
+<style>
+  /* Step header */
+  .step-header {
+    display: flex; align-items: center; gap: 12px;
+    padding: 14px 20px; font-weight: 700; font-size: .88rem; color: #1e293b;
+    background: #fff; border-bottom: 1px solid #f1f5f9;
+  }
+  .step-num {
+    width: 26px; height: 26px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: .75rem; font-weight: 800; flex-shrink: 0;
+    color: #fff;
+  }
+  .step-desc { font-size: .78rem; color: var(--c-muted); font-weight: 500; margin-top: 1px }
+
+  /* Dynamic table */
+  .dyn-table thead th {
+    background: #f8fafc !important; font-size: .75rem; font-weight: 700;
+    color: #475569; text-transform: uppercase; letter-spacing: .04em;
+    padding: .55rem .65rem; border-bottom: 2px solid #e2e8f0 !important;
+    white-space: nowrap;
+  }
+  .dyn-table tbody td { padding: .4rem .5rem; vertical-align: middle; border-bottom: 1px solid #f8fafc }
+  .dyn-table tbody tr:last-child td { border-bottom: none }
+  .row-num { width: 32px; text-align: center; font-weight: 700; color: #94a3b8; font-size: .8rem }
+
+  /* Summary card */
+  .summary-row { display: flex; justify-content: space-between; align-items: center; padding: 7px 0; border-bottom: 1px solid #f1f5f9 }
+  .summary-row:last-of-type { border-bottom: none }
+  .summary-label { font-size: .83rem; color: #475569; font-weight: 500 }
+  .summary-value { font-size: .88rem; font-weight: 700; color: #1e293b }
+  .summary-total { padding-top: 10px; margin-top: 4px; border-top: 2px solid #e2e8f0 }
+  .summary-total .summary-label { font-weight: 700; color: #1e293b; font-size: .88rem }
+  .summary-total .summary-value { font-size: 1.1rem }
+
+  /* Section card footer */
+  .card-add-btn {
+    padding: 10px 14px; border-top: 1px solid #f1f5f9; background: #fafbfc;
+    display: flex; align-items: center; gap: 8px;
+  }
+
+  input[type=number]::-webkit-inner-spin-button { opacity: 1 }
+</style>
+{% endblock %}
+
+{% block content %}
+<!-- Back button -->
+<div class="mb-3 no-print">
+  <a href="{{ url_for('index') }}" class="btn btn-outline-secondary btn-sm d-inline-flex align-items-center gap-1">
+    <i class="bi bi-arrow-left"></i> Kembali
+  </a>
+</div>
+
+<form method="post" id="invoiceForm">
+
+  <!-- ╔═══ STEP 1 · Info Invoice ════════════════════════════════╗ -->
+  <div class="card mb-4">
+    <div class="step-header">
+      <div class="step-num" style="background:#3b82f6">1</div>
+      <div>
+        <div>Informasi Invoice</div>
+        <div class="step-desc">Data dasar jamaah dan invoice</div>
+      </div>
+    </div>
+    <div class="card-body">
+      <input type="hidden" name="no" value="{{ invoice.no if invoice else next_no }}">
+      <div class="row g-3">
+        <div class="col-md-2 col-sm-4">
+          <label class="form-label">No. Invoice</label>
+          <input type="text" class="form-control bg-light" value="{{ invoice.no if invoice else next_no }}" readonly>
+        </div>
+        <div class="col-md-3 col-sm-4">
+          <label class="form-label">Tanggal <span class="text-danger">*</span></label>
+          <input type="date" name="tanggal" class="form-control" required
+                 value="{{ to_date_str(invoice.tanggal) if invoice else today }}">
+        </div>
+        <div class="col-md-3 col-sm-4">
+          <label class="form-label">No. Surat <span class="text-danger">*</span></label>
+          <input type="text" name="no_surat" class="form-control" required
+                 placeholder="Contoh: 001"
+                 value="{{ invoice.no_surat if invoice else next_surat }}">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label">Tanggal Cetak</label>
+          <input type="date" name="tanggal_cetak" class="form-control"
+                 value="{{ to_date_str(invoice.tanggal_cetak) if invoice else today }}">
+        </div>
+
+        <div class="col-md-4">
+          <label class="form-label">Nama Jamaah <span class="text-danger">*</span></label>
+          <input type="text" name="nama" class="form-control" required
+                 placeholder="Nama lengkap"
+                 value="{{ invoice.nama if invoice else '' }}">
+        </div>
+        <div class="col-md-3">
+          <label class="form-label">No. HP</label>
+          <input type="text" name="no_hp" class="form-control"
+                 placeholder="08xxxxxxxxxx"
+                 value="{{ invoice.no_hp if invoice else '' }}">
+        </div>
+        <div class="col-md-5">
+          <label class="form-label">Keberangkatan</label>
+          <input type="text" name="keberangkatan" class="form-control"
+                 placeholder="Contoh: Juni 2026"
+                 value="{{ invoice.keberangkatan if invoice else '' }}">
+        </div>
+
+        <div class="col-md-4">
+          <label class="form-label">Paket</label>
+          <input type="text" name="paket" class="form-control"
+                 placeholder="Contoh: Umrah Reguler"
+                 value="{{ invoice.paket if invoice else '' }}">
+        </div>
+        <div class="col-md-3">
+          <label class="form-label">Program</label>
+          <input type="text" name="program" class="form-control"
+                 placeholder="Contoh: 12 Hari"
+                 value="{{ invoice.program if invoice else '' }}">
+        </div>
+        <div class="col-md-3">
+          <label class="form-label">Agen</label>
+          <input type="text" name="agen" class="form-control"
+                 placeholder="Nama agen"
+                 value="{{ invoice.agen if invoice else '' }}">
+        </div>
+        <div class="col-md-2">
+          <label class="form-label">Diskon (Rp)</label>
+          <input type="text" name="diskon" class="form-control text-end"
+                 placeholder="0"
+                 value="{{ invoice.diskon if invoice else 0 }}"
+                 oninput="updateSummary()">
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ╔═══ STEP 2 · Booking Seat ════════════════════════════════╗ -->
+  <div class="card mb-4">
+    <div class="step-header">
+      <div class="step-num" style="background:#8b5cf6">2</div>
+      <div>
+        <div>Detail Booking Seat</div>
+        <div class="step-desc">Rincian biaya paket perjalanan</div>
+      </div>
+    </div>
+    <div class="table-responsive">
+      <table class="table dyn-table mb-0" id="bookingTable">
+        <thead>
+          <tr>
+            <th class="row-num ps-3">No</th>
+            <th style="min-width:130px">Tanggal</th>
+            <th style="min-width:180px">Deskripsi</th>
+            <th style="width:80px;text-align:center">Qty</th>
+            <th style="width:145px">Harga (Rp)</th>
+            <th style="width:145px" class="text-end pe-3">Jumlah (Rp)</th>
+            <th style="width:44px"></th>
+          </tr>
+        </thead>
+        <tbody id="bookingTbody">
+          {% set bk_list = invoice.bookings if (invoice and invoice.bookings) else [] %}
+          {% set bk_total = [bk_list|length, 3]|max %}
+          {% for j in range(bk_total) %}
+            {% if j < bk_list|length %}
+              {% set bk = bk_list[j] %}
+            <tr id="bk-row-{{ j }}">
+              <td class="row-num ps-3">{{ j + 1 }}</td>
+              <td><input type="date" name="booking_tanggal_{{ j }}" class="form-control form-control-sm" value="{{ to_date_str(bk.tanggal) }}"></td>
+              <td><input type="text"   name="booking_deskripsi_{{ j }}" class="form-control form-control-sm" value="{{ bk.deskripsi }}"></td>
+              <td><input type="number" name="booking_kuantitas_{{ j }}" class="form-control form-control-sm text-center" value="{{ bk.kuantitas }}" min="1" oninput="updateSummary()"></td>
+              <td><input type="text"   name="booking_harga_{{ j }}" class="form-control form-control-sm text-end harga-input" value="{{ bk.harga }}" oninput="updateSummary()"></td>
+              <td class="text-end pe-3 fw-600 bk-jumlah" id="bk-jml-{{ j }}" style="font-weight:600">{{ '{:,.0f}'.format(bk.jumlah).replace(',','.') }}</td>
+              <td><button type="button" class="btn btn-sm btn-outline-danger py-0 px-1" onclick="removeRow('bk-row-{{ j }}')"><i class="bi bi-x-lg" style="font-size:.7rem"></i></button></td>
+            </tr>
+            {% else %}
+            <tr id="bk-row-{{ j }}">
+              <td class="row-num ps-3">{{ j + 1 }}</td>
+              <td><input type="date" name="booking_tanggal_{{ j }}" class="form-control form-control-sm"></td>
+              <td><input type="text"   name="booking_deskripsi_{{ j }}" class="form-control form-control-sm" placeholder="{% if j == 0 %}Contoh: Booking Seat{% else %}Isi jika ada{% endif %}"></td>
+              <td><input type="number" name="booking_kuantitas_{{ j }}" class="form-control form-control-sm text-center" value="1" min="1" oninput="updateSummary()"></td>
+              <td><input type="text"   name="booking_harga_{{ j }}" class="form-control form-control-sm text-end harga-input" value="0" oninput="updateSummary()"></td>
+              <td class="text-end pe-3 fw-600 bk-jumlah" id="bk-jml-{{ j }}" style="font-weight:600;color:#94a3b8">0</td>
+              <td><button type="button" class="btn btn-sm btn-outline-danger py-0 px-1" onclick="removeRow('bk-row-{{ j }}')"><i class="bi bi-x-lg" style="font-size:.7rem"></i></button></td>
+            </tr>
+            {% endif %}
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="card-add-btn">
+      <button type="button" class="btn btn-sm btn-outline-primary d-flex align-items-center gap-1" onclick="addBookingRow()">
+        <i class="bi bi-plus-circle"></i> Tambah Baris
+      </button>
+    </div>
+  </div>
+
+  <!-- ╔═══ STEP 3 · Pelunasan ═══════════════════════════════════╗ -->
+  <div class="card mb-4">
+    <div class="step-header">
+      <div class="step-num" style="background:#10b981">3</div>
+      <div>
+        <div>Keterangan Pelunasan</div>
+        <div class="step-desc">Riwayat pembayaran jamaah</div>
+      </div>
+    </div>
+    <div class="table-responsive">
+      <table class="table dyn-table mb-0" id="pelTable">
+        <thead>
+          <tr>
+            <th class="row-num ps-3">No</th>
+            <th style="min-width:130px">Tanggal</th>
+            <th style="width:80px">Waktu</th>
+            <th style="min-width:110px">No. Invoice</th>
+            <th style="min-width:140px">Sumber Dana</th>
+            <th style="min-width:130px">Tujuan Transfer</th>
+            <th style="width:145px" class="text-end pe-3">Jumlah (Rp)</th>
+            <th style="width:44px"></th>
+          </tr>
+        </thead>
+        <tbody id="pelTbody">
+          {% set pel_list = invoice.pelunasans if (invoice and invoice.pelunasans) else [] %}
+          {% set pel_total = [pel_list|length, 3]|max %}
+          {% for j in range(pel_total) %}
+            {% if j < pel_list|length %}
+              {% set p = pel_list[j] %}
+            <tr id="pel-row-{{ j }}">
+              <td class="row-num ps-3">{{ j + 1 }}</td>
+              <td><input type="date" name="pel_tanggal_{{ j }}" class="form-control form-control-sm" value="{{ to_date_str(p.tanggal) }}"></td>
+              <td><input type="text" name="pel_waktu_{{ j }}" class="form-control form-control-sm" placeholder="HH:MM" value="{{ p.waktu }}"></td>
+              <td><input type="text" name="pel_no_invoice_{{ j }}" class="form-control form-control-sm" value="{{ p.no_invoice_transfer }}"></td>
+              <td><input type="text" name="pel_sumber_{{ j }}" class="form-control form-control-sm" placeholder="Transfer BCA" value="{{ p.sumber_dana }}"></td>
+              <td><input type="text" name="pel_tujuan_{{ j }}" class="form-control form-control-sm" placeholder="BCA" value="{{ p.tujuan_transfer }}"></td>
+              <td class="pe-3"><input type="text" name="pel_jumlah_{{ j }}" class="form-control form-control-sm text-end pel-jumlah" value="{{ p.jumlah }}" oninput="updateSummary()"></td>
+              <td><button type="button" class="btn btn-sm btn-outline-danger py-0 px-1" onclick="removeRow('pel-row-{{ j }}')"><i class="bi bi-x-lg" style="font-size:.7rem"></i></button></td>
+            </tr>
+            {% else %}
+            <tr id="pel-row-{{ j }}">
+              <td class="row-num ps-3">{{ j + 1 }}</td>
+              <td><input type="date" name="pel_tanggal_{{ j }}" class="form-control form-control-sm"></td>
+              <td><input type="text" name="pel_waktu_{{ j }}" class="form-control form-control-sm" placeholder="09:00"></td>
+              <td><input type="text" name="pel_no_invoice_{{ j }}" class="form-control form-control-sm"></td>
+              <td><input type="text" name="pel_sumber_{{ j }}" class="form-control form-control-sm" placeholder="Transfer BSI"></td>
+              <td><input type="text" name="pel_tujuan_{{ j }}" class="form-control form-control-sm" placeholder="BSI"></td>
+              <td class="pe-3"><input type="text" name="pel_jumlah_{{ j }}" class="form-control form-control-sm text-end pel-jumlah" value="" oninput="updateSummary()"></td>
+              <td><button type="button" class="btn btn-sm btn-outline-danger py-0 px-1" onclick="removeRow('pel-row-{{ j }}')"><i class="bi bi-x-lg" style="font-size:.7rem"></i></button></td>
+            </tr>
+            {% endif %}
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="card-add-btn">
+      <button type="button" class="btn btn-sm btn-outline-primary d-flex align-items-center gap-1" onclick="addPelRow()">
+        <i class="bi bi-plus-circle"></i> Tambah Baris
+      </button>
+    </div>
+  </div>
+
+  <!-- ╔═══ STEP 4 · Ringkasan ═══════════════════════════════════╗ -->
+  <div class="card mb-4">
+    <div class="step-header">
+      <div class="step-num" style="background:#f59e0b">4</div>
+      <div>
+        <div>Ringkasan Pembayaran</div>
+        <div class="step-desc">Kalkulasi otomatis dari data di atas</div>
+      </div>
+    </div>
+    <div class="card-body">
+      <div class="row justify-content-end">
+        <div class="col-md-5 col-lg-4">
+          <div class="summary-row">
+            <span class="summary-label">Total Harga (Booking)</span>
+            <span class="summary-value" id="sum-total">Rp 0</span>
+          </div>
+          <div class="summary-row">
+            <span class="summary-label">Total Dibayar</span>
+            <span class="summary-value" id="sum-bayar" style="color:var(--c-green)">Rp 0</span>
+          </div>
+          <div class="summary-row">
+            <span class="summary-label">Diskon</span>
+            <span class="summary-value" id="sum-diskon" style="color:var(--c-amber)">Rp 0</span>
+          </div>
+          <div class="summary-row summary-total">
+            <span class="summary-label">Sisa Pembayaran</span>
+            <span class="summary-value" id="sum-sisa">Rp 0</span>
+          </div>
+          <div class="mt-3 text-end">
+            <span class="badge fs-6 px-3 py-2" id="sum-status">–</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ╔═══ Action Buttons ═══════════════════════════════════════╗ -->
+  <div class="d-flex gap-2 justify-content-end mb-4">
+    <a href="{{ url_for('index') }}" class="btn btn-outline-secondary px-4">Batal</a>
+    <button type="submit" class="btn btn-success px-5">
+      <i class="bi bi-floppy me-1"></i> Simpan ke Excel
+    </button>
+  </div>
+</form>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let bkCount  = {{ [invoice.bookings|length, 3]|max if (invoice and invoice.bookings) else 3 }};
+let pelCount = {{ [invoice.pelunasans|length, 3]|max if (invoice and invoice.pelunasans) else 3 }};
+
+function addBookingRow() {
+  const i = bkCount;
+  document.getElementById('bookingTbody').insertAdjacentHTML('beforeend', `
+    <tr id="bk-row-${i}">
+      <td class="row-num ps-3">${i+1}</td>
+      <td><input type="date"   name="booking_tanggal_${i}"   class="form-control form-control-sm"></td>
+      <td><input type="text"   name="booking_deskripsi_${i}" class="form-control form-control-sm" placeholder="Isi jika ada"></td>
+      <td><input type="number" name="booking_kuantitas_${i}" class="form-control form-control-sm text-center" value="1" min="1" oninput="updateSummary()"></td>
+      <td><input type="text"   name="booking_harga_${i}"     class="form-control form-control-sm text-end harga-input" value="0" oninput="updateSummary()"></td>
+      <td class="text-end pe-3 fw-600 bk-jumlah" id="bk-jml-${i}" style="font-weight:600;color:#94a3b8">0</td>
+      <td><button type="button" class="btn btn-sm btn-outline-danger py-0 px-1" onclick="removeRow('bk-row-${i}')"><i class="bi bi-x-lg" style="font-size:.7rem"></i></button></td>
+    </tr>`);
+  bkCount++; updateSummary();
+}
+
+function addPelRow() {
+  const i = pelCount;
+  document.getElementById('pelTbody').insertAdjacentHTML('beforeend', `
+    <tr id="pel-row-${i}">
+      <td class="row-num ps-3">${i+1}</td>
+      <td><input type="date" name="pel_tanggal_${i}"    class="form-control form-control-sm"></td>
+      <td><input type="text" name="pel_waktu_${i}"      class="form-control form-control-sm" placeholder="HH:MM"></td>
+      <td><input type="text" name="pel_no_invoice_${i}" class="form-control form-control-sm"></td>
+      <td><input type="text" name="pel_sumber_${i}"     class="form-control form-control-sm"></td>
+      <td><input type="text" name="pel_tujuan_${i}"     class="form-control form-control-sm"></td>
+      <td class="pe-3"><input type="text" name="pel_jumlah_${i}" class="form-control form-control-sm text-end pel-jumlah" oninput="updateSummary()"></td>
+      <td><button type="button" class="btn btn-sm btn-outline-danger py-0 px-1" onclick="removeRow('pel-row-${i}')"><i class="bi bi-x-lg" style="font-size:.7rem"></i></button></td>
+    </tr>`);
+  pelCount++; updateSummary();
+}
+
+function removeRow(id) {
+  const el = document.getElementById(id);
+  if (el) el.remove();
+  updateSummary();
+}
+
+function parseRp(s) { return parseInt(String(s||0).replace(/[^\d]/g,'')) || 0 }
+function toRp(n)    { return 'Rp ' + n.toLocaleString('id-ID') }
+
+function updateSummary() {
+  let totalHarga = 0;
+  document.querySelectorAll('#bookingTbody tr').forEach(tr => {
+    const qty   = parseInt(tr.querySelector('input[name^="booking_kuantitas"]')?.value || 0);
+    const harga = parseRp(tr.querySelector('input[name^="booking_harga"]')?.value || 0);
+    const jml   = qty * harga;
+    totalHarga += jml;
+    const el = tr.querySelector('.bk-jumlah');
+    if (el) { el.textContent = jml.toLocaleString('id-ID'); el.style.color = jml > 0 ? '#1e293b' : '#94a3b8' }
+  });
+
+  let totalBayar = 0;
+  document.querySelectorAll('input.pel-jumlah').forEach(inp => { totalBayar += parseRp(inp.value) });
+
+  const diskon = parseRp(document.querySelector('input[name="diskon"]')?.value || 0);
+  const sisa   = totalHarga - diskon - totalBayar;
+
+  document.getElementById('sum-total').textContent  = toRp(totalHarga);
+  document.getElementById('sum-bayar').textContent  = toRp(totalBayar);
+  document.getElementById('sum-diskon').textContent = toRp(diskon);
+  document.getElementById('sum-sisa').textContent   = toRp(Math.max(sisa, 0));
+
+  const stEl = document.getElementById('sum-status');
+  if (totalHarga === 0) {
+    stEl.textContent = '–';
+    stEl.style.cssText = 'background:#f1f5f9;color:#94a3b8';
+  } else if (sisa <= 0) {
+    stEl.textContent = '✔  LUNAS';
+    stEl.style.cssText = 'background:#d1fae5;color:#065f46;border:1px solid #a7f3d0;font-weight:700';
+  } else {
+    stEl.textContent = '⏳  BELUM LUNAS';
+    stEl.style.cssText = 'background:#fee2e2;color:#991b1b;border:1px solid #fecaca;font-weight:700';
+  }
+}
+document.addEventListener('DOMContentLoaded', updateSummary);
+</script>
+{% endblock %}
+
